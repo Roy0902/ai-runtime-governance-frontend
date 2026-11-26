@@ -24,19 +24,6 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
 
   async function signOut() {
     setPending(true);
-    if (context?.provider === 'keycloak') {
-      const form = document.createElement('form');
-      form.method = 'POST';
-      form.action = '/api/v1/keycloak/logout';
-      const token = document.createElement('input');
-      token.type = 'hidden';
-      token.name = '_csrf';
-      token.value = context?.csrfToken ?? '';
-      form.appendChild(token);
-      document.body.appendChild(form);
-      form.submit();
-      return;
-    }
     try {
       await send('/api/v1/auth/sign-out', 'POST');
     } catch {

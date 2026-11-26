@@ -17,23 +17,14 @@ type SettingsLink = {
 export function SettingsLayout({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   const { context } = useAuthentication();
-  const keycloak = context?.provider === 'keycloak';
   const links: SettingsLink[] = [
     { label: t('account.overview'), to: '/account', icon: UserRound, external: false },
-    ...(keycloak ? [] : [
-      { label: t('common.password'), to: '/account/password', icon: LockKeyhole, external: false },
-      { label: t('account.authenticator'), to: '/account/authenticator', icon: ShieldCheck, external: false },
-      { label: t('account.recoveryCodes'), to: '/account/recovery-codes', icon: KeyRound, external: false },
-    ]),
+    { label: t('common.password'), to: '/account/password', icon: LockKeyhole, external: false },
+    { label: t('account.authenticator'), to: '/account/authenticator', icon: ShieldCheck, external: false },
+    { label: t('account.recoveryCodes'), to: '/account/recovery-codes', icon: KeyRound, external: false },
     { label: t('gateway.title'), to: '/account/gateway-keys', icon: Cable, external: false, permission: PERMISSIONS.credentialManage },
     { label: t('setup.title'), to: '/account/agent-setup', icon: Terminal, external: false, permission: PERMISSIONS.credentialManage },
     { label: t('groups.title'), to: '/account/groups', icon: Users, external: false, permission: PERMISSIONS.groupRead },
-    ...(keycloak ? [{
-      label: t('account.keycloakAccount'),
-      to: 'http://127.0.0.1:8180/realms/arg/account',
-      icon: ShieldCheck,
-      external: true,
-    }] : []),
   ];
   const visibleLinks = context?.permissions === undefined
     ? links
