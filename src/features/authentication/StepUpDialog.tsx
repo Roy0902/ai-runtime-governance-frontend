@@ -27,7 +27,7 @@ export function StepUpDialog({
   onConfirmed: () => void;
   onCancel: () => void;
 }) {
-  const { send } = useAuthentication();
+  const { sendAuth } = useAuthentication();
   const [password, setPassword] = useState('');
   const [factor, setFactor] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -35,7 +35,7 @@ export function StepUpDialog({
   async function confirm() {
     setError(null);
     try {
-      await send('/api/v1/auth/reauthentication', 'POST', {
+      await sendAuth('/api/v1/auth/reauthentication', 'POST', {
         password,
         secondFactor: {
           kind: factor.replace(/-/g, '').length === 32 ? 'RECOVERY' : 'TOTP',

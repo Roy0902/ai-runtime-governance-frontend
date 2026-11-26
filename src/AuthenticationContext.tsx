@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { AuthenticationContext } from './api/AuthenticationContext';
-import { apiRequest, setCsrfToken } from './ApplicationApiClient';
+import { apiRequest, authRequest, setCsrfToken } from './ApplicationApiClient';
 import { t } from './i18n';
 
 interface AuthenticationValue {
@@ -10,6 +10,7 @@ interface AuthenticationValue {
   refresh: () => Promise<AuthenticationContext>;
   adopt: (context: AuthenticationContext) => void;
   send: <T>(path: string, method: string, body?: unknown) => Promise<T>;
+  sendAuth: <T>(path: string, method: string, body?: unknown) => Promise<T>;
 }
 
 const AuthenticationContextValue = createContext<AuthenticationValue | null>(null);
@@ -30,7 +31,7 @@ export function AuthenticationProvider({ children }: { children: ReactNode }) {
     setLoading(true);
     setRefreshError(null);
     try {
-      const next = await apiRequest<AuthenticationContext>('/api/v1/session/context');
+      const next = await authRequest<AuthenticationContext>('/api/v1/session/context');
       adopt(next);
       return next;
     } catch (caught) {
@@ -49,6 +50,14 @@ export function AuthenticationProvider({ children }: { children: ReactNode }) {
     return result;
   }, [adopt]);
 
+  const sendAuth = useCallback(async <T,>(path: string, method: string, body?: unknown): Promise<T> => {
+    const result = await authRequest<T>(path, { method, body });
+    if (result && typeof result === 'object' && 'csrfToken' in (result as Record<string, unknown>)) {
+      adopt(result as unknown as AuthenticationContext);
+    }
+    return result;
+  }, [adopt]);
+
   useEffect(() => {
     refresh().catch(() => {
       // The provider exposes the failure state to routes for an explicit retry.
@@ -56,8 +65,8 @@ export function AuthenticationProvider({ children }: { children: ReactNode }) {
   }, [refresh]);
 
   const value = useMemo(
-    () => ({ context, loading, refreshError, refresh, adopt, send }),
-    [context, loading, refreshError, refresh, adopt, send],
+    () => ({ context, loading, refreshError, refresh, adopt, send, sendAuth }),
+    [context, loading, refreshError, refresh, adopt, send, sendAuth],
   );
   return <AuthenticationContextValue.Provider value={value}>{children}</AuthenticationContextValue.Provider>;
 }

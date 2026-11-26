@@ -240,7 +240,7 @@ function SignInFeature({
 }
 
 function SignInPage() {
-  const { send } = useAuthentication();
+  const { sendAuth } = useAuthentication();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const verified = params.get('verified') === '1';
@@ -263,7 +263,7 @@ function SignInPage() {
       const secondFactor = step === 'mfa'
         ? { kind: factor.replace(/-/g, '').length === 32 ? 'RECOVERY' : 'TOTP', code: factor }
         : undefined;
-      const next = await send<AuthenticationContext>('/api/v1/auth/sign-in', 'POST', { email, password, secondFactor });
+      const next = await sendAuth<AuthenticationContext>('/api/v1/auth/sign-in', 'POST', { email, password, secondFactor });
       if (next.state === 'MFA_REQUIRED') {
         setStep('mfa');
         setFactor('');
@@ -345,7 +345,7 @@ function SignInPage() {
 }
 
 function RegisterPage() {
-  const { send } = useAuthentication();
+  const { sendAuth } = useAuthentication();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [status, setStatus] = useState('');
@@ -366,7 +366,7 @@ function RegisterPage() {
     }
     setPending(true);
     try {
-      await send('/api/v1/auth/registrations', 'POST', { email, password });
+      await sendAuth('/api/v1/auth/registrations', 'POST', { email, password });
       setStatus(REGISTERED);
     } catch (caught) {
       setError(errorText(caught));
@@ -436,7 +436,7 @@ function RegisterPage() {
 }
 
 function VerifyPage() {
-  const { send } = useAuthentication();
+  const { sendAuth } = useAuthentication();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const token = params.get('token') ?? '';
@@ -447,7 +447,7 @@ function VerifyPage() {
   async function verify() {
     setError(null);
     try {
-      await send<AuthenticationContext>('/api/v1/auth/email-verifications/consume', 'POST', { token });
+      await sendAuth<AuthenticationContext>('/api/v1/auth/email-verifications/consume', 'POST', { token });
       navigate('/sign-in?verified=1', { replace: true });
     } catch (caught) {
       setError(errorText(caught));
@@ -457,7 +457,7 @@ function VerifyPage() {
   async function resend() {
     setError(null);
     try {
-      await send('/api/v1/auth/email-verifications/resend', 'POST', { email });
+      await sendAuth('/api/v1/auth/email-verifications/resend', 'POST', { email });
       setStatus(RESEND_SENT);
     } catch (caught) {
       setError(errorText(caught));
@@ -490,7 +490,7 @@ function VerifyPage() {
 }
 
 function ForgotPasswordPage() {
-  const { send } = useAuthentication();
+  const { sendAuth } = useAuthentication();
   const [email, setEmail] = useState('');
   const [status, setStatus] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -499,7 +499,7 @@ function ForgotPasswordPage() {
     event.preventDefault();
     setError(null);
     try {
-      await send('/api/v1/auth/password-resets', 'POST', { email });
+      await sendAuth('/api/v1/auth/password-resets', 'POST', { email });
       setStatus(RESET_SENT);
     } catch (caught) {
       setError(errorText(caught));
@@ -522,7 +522,7 @@ function ForgotPasswordPage() {
 }
 
 function ResetPasswordPage() {
-  const { send } = useAuthentication();
+  const { sendAuth } = useAuthentication();
   const [params] = useSearchParams();
   const token = params.get('token') ?? '';
   const [password, setPassword] = useState('');
@@ -533,7 +533,7 @@ function ResetPasswordPage() {
     event.preventDefault();
     setError(null);
     try {
-      await send('/api/v1/auth/password-resets/consume', 'POST', { token, newPassword: password });
+      await sendAuth('/api/v1/auth/password-resets/consume', 'POST', { token, newPassword: password });
       setStatus(t('auth.passwordChangedSignIn'));
     } catch (caught) {
       setError(errorText(caught));
@@ -659,13 +659,13 @@ function SecretDisplay({ secrets }: { secrets: AuthenticatorSecrets }) {
 }
 
 function EnrollPage() {
-  const { send } = useAuthentication();
+  const { sendAuth } = useAuthentication();
   const navigate = useNavigate();
   const state = useEnrollmentSecrets(
-    () => send<Operation>('/api/v1/auth/enrollment', 'GET'),
-    () => send<AuthenticatorSecrets>('/api/v1/auth/enrollment', 'POST', { operationId: crypto.randomUUID() }),
+    () => sendAuth<Operation>('/api/v1/auth/enrollment', 'GET'),
+    () => sendAuth<AuthenticatorSecrets>('/api/v1/auth/enrollment', 'POST', { operationId: crypto.randomUUID() }),
     async (operationId, code, saved, password) => {
-      await send('/api/v1/auth/enrollment/complete', 'POST', {
+      await sendAuth('/api/v1/auth/enrollment/complete', 'POST', {
         operationId,
         password,
         authenticatorCode: code,
@@ -705,7 +705,7 @@ function EnrollPage() {
 }
 
 function RestartPage() {
-  const { send } = useAuthentication();
+  const { sendAuth } = useAuthentication();
   const navigate = useNavigate();
   const [password, setPassword] = useState('');
   const [secrets, setSecrets] = useState<AuthenticatorSecrets | null>(null);
@@ -718,7 +718,7 @@ function RestartPage() {
     event.preventDefault();
     setError(null);
     try {
-      const value = await send<AuthenticatorSecrets>('/api/v1/auth/enrollment/restart', 'POST', {
+      const value = await sendAuth<AuthenticatorSecrets>('/api/v1/auth/enrollment/restart', 'POST', {
         operationId: crypto.randomUUID(),
         password,
       });
@@ -732,7 +732,7 @@ function RestartPage() {
   async function complete(event: FormEvent) {
     event.preventDefault();
     try {
-      await send('/api/v1/auth/enrollment/complete', 'POST', {
+      await sendAuth('/api/v1/auth/enrollment/complete', 'POST', {
         operationId,
         password,
         authenticatorCode: code,
