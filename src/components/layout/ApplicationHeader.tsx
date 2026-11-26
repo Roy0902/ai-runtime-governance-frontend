@@ -1,5 +1,5 @@
 import { Box, Button, Drawer, Flex, HStack, IconButton, Link, Portal, Stack, Text } from '@chakra-ui/react';
-import { Activity, CircleUserRound, LogIn, LogOut, Menu, UserRound, X } from 'lucide-react';
+import { Activity, CircleUserRound, LogIn, LogOut, Menu, ScrollText, UserRound, X } from 'lucide-react';
 import { Link as RouterLink, useLocation } from 'react-router-dom';
 import { t } from '../../i18n';
 
@@ -20,6 +20,7 @@ export function ApplicationHeader({
   const links = variant === 'authenticated' || variant === 'error'
     ? [
         { label: t('common.activity'), to: '/activity', icon: Activity },
+        { label: t('common.logs'), to: '/logs', icon: ScrollText },
         { label: t('common.account'), to: '/account', icon: UserRound },
         ...(variant === 'error' ? [{ label: t('common.signIn'), to: '/sign-in', icon: LogIn }] : []),
       ]

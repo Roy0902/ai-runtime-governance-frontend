@@ -9,6 +9,8 @@ import { t } from './i18n';
 
 const ActivityTracePage = lazy(() => import('./features/activity-timeline/ActivityTracePage')
   .then((module) => ({ default: module.ActivityTracePage })));
+const DiagnosticLogsPage = lazy(() => import('./features/diagnostics/DiagnosticLogsPage')
+  .then((module) => ({ default: module.DiagnosticLogsPage })));
 const AuthenticationRoutes = lazy(() => import('./features/authentication/AuthenticationRoutes')
   .then((module) => ({ default: module.AuthenticationRoutes })));
 
@@ -80,6 +82,16 @@ function AuthenticatedRoutes() {
             }
           />
         </Route>
+        <Route
+          path="/logs"
+          element={
+            <RequireHuman>
+              <Suspense fallback={<PageLoading label={t('loading.logs')} />}>
+                <DiagnosticLogsPage />
+              </Suspense>
+            </RequireHuman>
+          }
+        />
         <Route path="/*" element={
           <Suspense fallback={<PageLoading label={t('loading.account')} />}>
             <AuthenticationRoutes />
