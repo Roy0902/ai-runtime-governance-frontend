@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { Box, Button, Checkbox, Code, Container, Field, Grid, Heading, HStack, Input, Link as ChakraLink, Stack, Text } from '@chakra-ui/react';
+import { Badge, Box, Button, Checkbox, Code, Container, Field, Grid, Heading, HStack, Input, Link as ChakraLink, Stack, Text } from '@chakra-ui/react';
 import { Activity, Fingerprint, ShieldCheck } from 'lucide-react';
 import QRCode from 'react-qr-code';
 import { ApiError } from '../../ApplicationApiClient';
@@ -11,6 +11,8 @@ import { useAuthentication } from '../../AuthenticationContext';
 import { ApplicationErrorPage } from '../../components/ApplicationErrorPage';
 import { ApplicationHeader } from '../../components/layout/ApplicationHeader';
 import { RequireHuman } from '../../components/layout/RequireHuman';
+import { RequirePermission } from '../../components/layout/RequirePermission';
+import { PERMISSIONS } from '../../authorization';
 import { PageLoading } from '../../components/ui/PageLoading';
 import { t } from '../../i18n';
 import { SettingsLayout, SettingsPanel } from '../account/SettingsLayout';
@@ -965,6 +967,33 @@ function AccountPage() {
           </Box>
         ))}
       </Grid>
+      <Box p="4" borderWidth="1px" borderColor="governance.line" borderRadius="md" bg="governance.canvas">
+        <Text color="governance.primary" fontSize="xs" fontWeight="bold" textTransform="uppercase">
+          {t('account.accessControl')}
+        </Text>
+        <Grid mt="3" templateColumns={{ base: '1fr', md: 'repeat(2, minmax(0, 1fr))' }} gap="4">
+          <Box>
+            <Text color="governance.muted" fontSize="xs">{t('account.roles')}</Text>
+            <HStack mt="2" gap="2" flexWrap="wrap">
+              {(context?.roles ?? []).length > 0
+                ? context?.roles?.map((role) => (
+                    <Badge key={role} colorPalette="green" variant="subtle">{role}</Badge>
+                  ))
+                : <Text color="governance.muted" fontSize="sm">{t('account.noRoles')}</Text>}
+            </HStack>
+          </Box>
+          <Box>
+            <Text color="governance.muted" fontSize="xs">{t('account.permissions')}</Text>
+            <HStack mt="2" gap="2" flexWrap="wrap">
+              {(context?.permissions ?? []).length > 0
+                ? context?.permissions?.map((permission) => (
+                    <Badge key={permission} colorPalette="gray" variant="outline">{permission}</Badge>
+                  ))
+                : <Text color="governance.muted" fontSize="sm">{t('account.noPermissions')}</Text>}
+            </HStack>
+          </Box>
+        </Grid>
+      </Box>
       {context?.provider === 'keycloak' ? (
         <ChakraLink href="http://127.0.0.1:8180/realms/arg/account" target="_blank" rel="noreferrer" fontSize="sm">
           {t('account.manageKeycloak')}
@@ -1345,9 +1374,11 @@ export function AuthenticationRoutes() {
           path="/account/gateway-keys"
           element={
             <AccountSettings>
-              <Suspense fallback={<PageLoading label={t('loading.gatewayKeys')} />}>
-                <GatewayKeysPage />
-              </Suspense>
+              <RequirePermission permission={PERMISSIONS.credentialManage}>
+                <Suspense fallback={<PageLoading label={t('loading.gatewayKeys')} />}>
+                  <GatewayKeysPage />
+                </Suspense>
+              </RequirePermission>
             </AccountSettings>
           }
         />
@@ -1355,9 +1386,11 @@ export function AuthenticationRoutes() {
           path="/account/agent-setup"
           element={
             <AccountSettings>
-              <Suspense fallback={<PageLoading label={t('loading.account')} />}>
-                <AgentSetupPage />
-              </Suspense>
+              <RequirePermission permission={PERMISSIONS.credentialManage}>
+                <Suspense fallback={<PageLoading label={t('loading.account')} />}>
+                  <AgentSetupPage />
+                </Suspense>
+              </RequirePermission>
             </AccountSettings>
           }
         />
@@ -1365,9 +1398,11 @@ export function AuthenticationRoutes() {
           path="/account/groups"
           element={
             <AccountSettings>
-              <Suspense fallback={<PageLoading label={t('loading.account')} />}>
-                <GroupsPage />
-              </Suspense>
+              <RequirePermission permission={PERMISSIONS.groupRead}>
+                <Suspense fallback={<PageLoading label={t('loading.account')} />}>
+                  <GroupsPage />
+                </Suspense>
+              </RequirePermission>
             </AccountSettings>
           }
         />

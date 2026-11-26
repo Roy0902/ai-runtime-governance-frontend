@@ -8,5 +8,6 @@ export interface AuthenticationContext {
   account?: Account | null;
   provider?: 'native' | 'keycloak' | null;
   roles?: string[];
+  permissions?: string[];
   googleLoginEnabled?: boolean;
 }

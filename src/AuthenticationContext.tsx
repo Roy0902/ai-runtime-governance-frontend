@@ -69,3 +69,11 @@ export function useAuthentication(): AuthenticationValue {
   }
   return value;
 }
+
+/**
+ * For shared chrome such as the error page, which can render outside the
+ * provider. Returns null instead of throwing.
+ */
+export function useOptionalAuthentication(): AuthenticationValue | null {
+  return useContext(AuthenticationContextValue);
+}

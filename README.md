@@ -15,6 +15,7 @@ approval.
 - Browse your private traces.
 - Open one trace and read its activity in order.
 - Review captured warnings and errors for your own account in the Logs console.
+- See your account roles and permissions; pages you cannot use are hidden and show an access-restricted view if opened directly.
 - See whether a prompt was allowed, denied, redacted, or paused for approval.
 - Approve or reject a prompt that belongs to you.
 - See where activity is missing instead of being shown a false complete picture.
