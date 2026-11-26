@@ -26,7 +26,6 @@ const GroupsPage = lazy(() => import('../groups/GroupsPage')
   .then((module) => ({ default: module.GroupsPage })));
 
 const REGISTERED = t('auth.registered');
-const RESEND_SENT = t('auth.resendSent');
 const RESET_SENT = t('auth.resetSent');
 
 function errorText(error: unknown): string {
@@ -242,8 +241,6 @@ function SignInFeature({
 function SignInPage() {
   const { sendAuth } = useAuthentication();
   const navigate = useNavigate();
-  const [params] = useSearchParams();
-  const verified = params.get('verified') === '1';
   const [step, setStep] = useState<'credentials' | 'mfa'>('credentials');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -297,7 +294,6 @@ function SignInPage() {
             ? t('auth.mfaPrompt', { email })
             : t('auth.signInDescription')}
         </Text>
-        {verified && step === 'credentials' ? <Status text={t('auth.emailVerified')} /> : null}
       </Box>
 
       <Stack as="form" gap="4" onSubmit={submit}>
@@ -383,21 +379,15 @@ function RegisterPage() {
             <Text mb="2" color="governance.primary" fontSize="xs" fontWeight="bold" letterSpacing="0.08em" textTransform="uppercase">
               {t('auth.accountAccess')}
             </Text>
-            <Heading fontFamily="heading" fontSize="2xl">{t('auth.checkYourEmail')}</Heading>
+            <Heading fontFamily="heading" fontSize="2xl">{t('auth.accountCreatedTitle')}</Heading>
             <Text mt="2" color="governance.muted" fontSize="sm">
-              {t('auth.sentVerificationTo', { email })}
+              {t('auth.accountCreatedDescription')}
             </Text>
           </Box>
           <Status text={status} />
-          <Text color="governance.muted" fontSize="sm">
-            {t('auth.openLinkToActivate')}
-          </Text>
           <Button asChild variant="outline">
-            <Link to="/sign-in">{t('common.backToSignIn')}</Link>
+            <Link to="/sign-in">{t('common.signIn')}</Link>
           </Button>
-          <Text fontSize="sm" color="governance.muted" textAlign="center">
-            {t('auth.didntGetEmail')} <Link to="/verify">{t('auth.resendVerificationEmail')}</Link>.
-          </Text>
         </>
       ) : (
         <>
@@ -432,60 +422,6 @@ function RegisterPage() {
         <AuthBrand />
       </Box>
     </AuthFrame>
-  );
-}
-
-function VerifyPage() {
-  const { sendAuth } = useAuthentication();
-  const navigate = useNavigate();
-  const [params] = useSearchParams();
-  const token = params.get('token') ?? '';
-  const [email, setEmail] = useState('');
-  const [status, setStatus] = useState('');
-  const [error, setError] = useState<string | null>(null);
-
-  async function verify() {
-    setError(null);
-    try {
-      await sendAuth<AuthenticationContext>('/api/v1/auth/email-verifications/consume', 'POST', { token });
-      navigate('/sign-in?verified=1', { replace: true });
-    } catch (caught) {
-      setError(errorText(caught));
-    }
-  }
-
-  async function resend() {
-    setError(null);
-    try {
-      await sendAuth('/api/v1/auth/email-verifications/resend', 'POST', { email });
-      setStatus(RESEND_SENT);
-    } catch (caught) {
-      setError(errorText(caught));
-    }
-  }
-
-  return (
-    <AuthPage>
-      <Heading fontFamily="heading" fontSize="2xl">{t('auth.verifyEmailTitle')}</Heading>
-      <Stack gap="3">
-      {token ? (
-        <>
-          <Text color="governance.muted">{t('auth.verifyConfirm')}</Text>
-          <Button type="button" colorPalette="green" onClick={verify}>
-            {t('auth.verifyEmailTitle')}
-          </Button>
-        </>
-      ) : (
-        <Text color="governance.muted">{t('auth.verifyRequestNew')}</Text>
-      )}
-      <AuthField label={t('common.email')}>
-        <Input aria-label={t('common.email')} type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} />
-      </AuthField>
-      <Button type="button" variant="outline" onClick={resend}>{t('auth.sendNewVerification')}</Button>
-      {status ? <Status text={status} /> : null}
-      {error ? <Message text={error} /> : null}
-      </Stack>
-    </AuthPage>
   );
 }
 
@@ -1103,7 +1039,6 @@ export function AuthenticationRoutes() {
   const showAuthenticationHeader = [
     '/sign-in',
     '/register',
-    '/verify',
     '/forgot-password',
     '/reset-password',
     '/signed-out',
@@ -1123,7 +1058,6 @@ export function AuthenticationRoutes() {
         <Route path="/" element={<Home />} />
         <Route path="/sign-in" element={<SignInPage />} />
         <Route path="/register" element={<RegisterPage />} />
-        <Route path="/verify" element={<VerifyPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/setup" element={<Navigate to="/setup/enroll" replace />} />
