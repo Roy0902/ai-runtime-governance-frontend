@@ -18,6 +18,8 @@ import { StepUpDialog } from './StepUpDialog';
 
 const GatewayKeysPage = lazy(() => import('../gateway/GatewayKeysPage')
   .then((module) => ({ default: module.GatewayKeysPage })));
+const GuardrailsPage = lazy(() => import('../guardrails/GuardrailsPage')
+  .then((module) => ({ default: module.GuardrailsPage })));
 const AgentSetupPage = lazy(() => import('../setup/AgentSetupPage')
   .then((module) => ({ default: module.AgentSetupPage })));
 const GroupsPage = lazy(() => import('../groups/GroupsPage')
@@ -1347,6 +1349,16 @@ export function AuthenticationRoutes() {
             <AccountSettings>
               <Suspense fallback={<PageLoading label={t('loading.gatewayKeys')} />}>
                 <GatewayKeysPage />
+              </Suspense>
+            </AccountSettings>
+          }
+        />
+        <Route
+          path="/account/guardrails"
+          element={
+            <AccountSettings>
+              <Suspense fallback={<PageLoading label={t('loading.guardrails')} />}>
+                <GuardrailsPage />
               </Suspense>
             </AccountSettings>
           }

@@ -1,9 +1,17 @@
 import { Box, Button, Drawer, Flex, HStack, IconButton, Link, Portal, Stack, Text } from '@chakra-ui/react';
-import { Activity, CircleUserRound, LogIn, LogOut, Menu, UserRound, X } from 'lucide-react';
+import { Activity, CircleUserRound, LogIn, LogOut, Menu, ShieldCheck, UserRound, X } from 'lucide-react';
 import { Link as RouterLink, useLocation } from 'react-router-dom';
 import { t } from '../../i18n';
 
 type HeaderVariant = 'authenticated' | 'public' | 'error';
+
+function isActive(pathname: string, to: string): boolean {
+  if (to === '/account') {
+    return pathname === '/account'
+      || (pathname.startsWith('/account/') && !pathname.startsWith('/account/guardrails'));
+  }
+  return pathname === to || (to !== '/' && pathname.startsWith(`${to}/`));
+}
 
 export function ApplicationHeader({
   variant,
@@ -20,6 +28,7 @@ export function ApplicationHeader({
   const links = variant === 'authenticated' || variant === 'error'
     ? [
         { label: t('common.activity'), to: '/activity', icon: Activity },
+        { label: t('guardrails.title'), to: '/account/guardrails', icon: ShieldCheck },
         { label: t('common.account'), to: '/account', icon: UserRound },
         ...(variant === 'error' ? [{ label: t('common.signIn'), to: '/sign-in', icon: LogIn }] : []),
       ]
@@ -92,7 +101,7 @@ export function ApplicationHeader({
                 {(drawer) => (
                   <Stack as="nav" aria-label={t('common.mainNavigation')} gap="2">
                     {links.map(({ label, to, icon: Icon }) => {
-                      const active = pathname === to || (to !== '/' && pathname.startsWith(`${to}/`));
+                      const active = isActive(pathname, to);
                       return (
                         <Button
                           key={to}

@@ -17,6 +17,7 @@ export function SettingsLayout({ children }: { children: ReactNode }) {
       { label: t('account.recoveryCodes'), to: '/account/recovery-codes', icon: KeyRound, external: false },
     ]),
     { label: t('gateway.title'), to: '/account/gateway-keys', icon: Cable, external: false },
+    { label: t('guardrails.title'), to: '/account/guardrails', icon: ShieldCheck, external: false },
     { label: t('setup.title'), to: '/account/agent-setup', icon: Terminal, external: false },
     { label: t('groups.title'), to: '/account/groups', icon: Users, external: false },
     ...(keycloak ? [{
