@@ -3,12 +3,16 @@ import { Box, Spinner, Stack, Text } from '@chakra-ui/react';
 import { Route, Routes } from 'react-router-dom';
 import { AuthenticationProvider, useAuthentication } from './AuthenticationContext';
 import { RequireHuman } from './components/layout/RequireHuman';
+import { RequirePermission } from './components/layout/RequirePermission';
 import { PageLoading } from './components/ui/PageLoading';
 import { ActivityEmptyState, ActivityLayout } from './features/activity-timeline/ActivityLayout';
+import { PERMISSIONS } from './authorization';
 import { t } from './i18n';
 
 const ActivityTracePage = lazy(() => import('./features/activity-timeline/ActivityTracePage')
   .then((module) => ({ default: module.ActivityTracePage })));
+const DiagnosticLogsPage = lazy(() => import('./features/diagnostics/DiagnosticLogsPage')
+  .then((module) => ({ default: module.DiagnosticLogsPage })));
 const AuthenticationRoutes = lazy(() => import('./features/authentication/AuthenticationRoutes')
   .then((module) => ({ default: module.AuthenticationRoutes })));
 
@@ -64,9 +68,11 @@ function AuthenticatedRoutes() {
           path="/activity"
           element={
             <RequireHuman>
-              <Suspense fallback={<PageLoading label={t('loading.activity')} />}>
-                <ActivityLayout />
-              </Suspense>
+              <RequirePermission permission={PERMISSIONS.traceRead}>
+                <Suspense fallback={<PageLoading label={t('loading.activity')} />}>
+                  <ActivityLayout />
+                </Suspense>
+              </RequirePermission>
             </RequireHuman>
           }
         >
@@ -80,6 +86,18 @@ function AuthenticatedRoutes() {
             }
           />
         </Route>
+        <Route
+          path="/logs"
+          element={
+            <RequireHuman>
+              <RequirePermission permission={PERMISSIONS.diagnosticRead}>
+                <Suspense fallback={<PageLoading label={t('loading.logs')} />}>
+                  <DiagnosticLogsPage />
+                </Suspense>
+              </RequirePermission>
+            </RequireHuman>
+          }
+        />
         <Route path="/*" element={
           <Suspense fallback={<PageLoading label={t('loading.account')} />}>
             <AuthenticationRoutes />

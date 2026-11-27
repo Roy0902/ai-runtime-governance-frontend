@@ -6,7 +6,7 @@ import { t } from '../../i18n';
 import { ApplicationHeader } from './ApplicationHeader';
 
 export function ApplicationShell({ children }: { children: React.ReactNode }) {
-  const { context, send, refresh, refreshError } = useAuthentication();
+  const { context, sendAuth, refresh, refreshError } = useAuthentication();
   const navigate = useNavigate();
   const location = useLocation();
   const lastPath = useRef(location.pathname);
@@ -24,21 +24,8 @@ export function ApplicationShell({ children }: { children: React.ReactNode }) {
 
   async function signOut() {
     setPending(true);
-    if (context?.provider === 'keycloak') {
-      const form = document.createElement('form');
-      form.method = 'POST';
-      form.action = '/api/v1/keycloak/logout';
-      const token = document.createElement('input');
-      token.type = 'hidden';
-      token.name = '_csrf';
-      token.value = context?.csrfToken ?? '';
-      form.appendChild(token);
-      document.body.appendChild(form);
-      form.submit();
-      return;
-    }
     try {
-      await send('/api/v1/auth/sign-out', 'POST');
+      await sendAuth('/api/v1/auth/sign-out', 'POST');
     } catch {
       // The local session is cleared client-side even if the request fails.
     }

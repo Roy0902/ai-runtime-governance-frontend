@@ -3,30 +3,34 @@ import { Box, Button, Container, Grid, Heading, Stack, Text } from '@chakra-ui/r
 import { Cable, KeyRound, LockKeyhole, ShieldCheck, Terminal, UserRound, Users } from 'lucide-react';
 import { Link as RouterLink, useLocation } from 'react-router-dom';
 import { useAuthentication } from '../../AuthenticationContext';
+import { PERMISSIONS, hasPermission } from '../../authorization';
 import { t } from '../../i18n';
+
+type SettingsLink = {
+  label: string;
+  to: string;
+  icon: typeof UserRound;
+  external: boolean;
+  permission?: string;
+};
 
 export function SettingsLayout({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   const { context } = useAuthentication();
-  const keycloak = context?.provider === 'keycloak';
-  const links = [
+  const links: SettingsLink[] = [
     { label: t('account.overview'), to: '/account', icon: UserRound, external: false },
-    ...(keycloak ? [] : [
-      { label: t('common.password'), to: '/account/password', icon: LockKeyhole, external: false },
-      { label: t('account.authenticator'), to: '/account/authenticator', icon: ShieldCheck, external: false },
-      { label: t('account.recoveryCodes'), to: '/account/recovery-codes', icon: KeyRound, external: false },
-    ]),
-    { label: t('gateway.title'), to: '/account/gateway-keys', icon: Cable, external: false },
+    { label: t('common.password'), to: '/account/password', icon: LockKeyhole, external: false },
+    { label: t('account.authenticator'), to: '/account/authenticator', icon: ShieldCheck, external: false },
+    { label: t('account.recoveryCodes'), to: '/account/recovery-codes', icon: KeyRound, external: false },
+    { label: t('gateway.title'), to: '/account/gateway-keys', icon: Cable, external: false, permission: PERMISSIONS.credentialManage },
     { label: t('guardrails.title'), to: '/account/guardrails', icon: ShieldCheck, external: false },
-    { label: t('setup.title'), to: '/account/agent-setup', icon: Terminal, external: false },
-    { label: t('groups.title'), to: '/account/groups', icon: Users, external: false },
-    ...(keycloak ? [{
-      label: t('account.keycloakAccount'),
-      to: 'http://127.0.0.1:8180/realms/arg/account',
-      icon: ShieldCheck,
-      external: true,
-    }] : []),
+    { label: t('setup.title'), to: '/account/agent-setup', icon: Terminal, external: false, permission: PERMISSIONS.credentialManage },
+    { label: t('groups.title'), to: '/account/groups', icon: Users, external: false, permission: PERMISSIONS.groupRead },
   ];
+  const visibleLinks = context?.permissions === undefined
+    ? links
+    : links.filter((link) => !link.permission
+        || hasPermission(context?.permissions, link.permission));
 
   return (
     <Container maxW="1440px" py={{ base: '6', md: '10' }} px={{ base: '4', md: '8' }}>
@@ -48,7 +52,7 @@ export function SettingsLayout({ children }: { children: ReactNode }) {
             {t('account.settings')}
           </Text>
           <Stack gap="1" justify="center" minH={{ lg: 'calc(100vh - 13rem)' }}>
-            {links.map(({ label, to, icon: Icon, external }) => {
+            {visibleLinks.map(({ label, to, icon: Icon, external }) => {
               const active = !external && (to === '/account'
                 ? pathname === to
                 : pathname === to || pathname.startsWith(`${to}/`));

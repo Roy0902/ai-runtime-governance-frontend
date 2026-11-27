@@ -1,9 +1,28 @@
 import { Box, Button, Drawer, Flex, HStack, IconButton, Link, Portal, Stack, Text } from '@chakra-ui/react';
-import { Activity, CircleUserRound, LogIn, LogOut, Menu, ShieldCheck, UserRound, X } from 'lucide-react';
+import {
+  Activity,
+  CircleUserRound,
+  LogIn,
+  LogOut,
+  Menu,
+  ScrollText,
+  ShieldCheck,
+  UserRound,
+  X,
+} from 'lucide-react';
 import { Link as RouterLink, useLocation } from 'react-router-dom';
+import { useOptionalAuthentication } from '../../AuthenticationContext';
+import { PERMISSIONS, hasPermission } from '../../authorization';
 import { t } from '../../i18n';
 
 type HeaderVariant = 'authenticated' | 'public' | 'error';
+
+type HeaderLink = {
+  label: string;
+  to: string;
+  icon: typeof Activity;
+  permission?: string;
+};
 
 function isActive(pathname: string, to: string): boolean {
   if (to === '/account') {
@@ -25,9 +44,11 @@ export function ApplicationHeader({
   pending?: boolean;
 }) {
   const { pathname } = useLocation();
-  const links = variant === 'authenticated' || variant === 'error'
+  const auth = useOptionalAuthentication();
+  const links: HeaderLink[] = variant === 'authenticated' || variant === 'error'
     ? [
-        { label: t('common.activity'), to: '/activity', icon: Activity },
+        { label: t('common.activity'), to: '/activity', icon: Activity, permission: PERMISSIONS.traceRead },
+        { label: t('common.logs'), to: '/logs', icon: ScrollText, permission: PERMISSIONS.diagnosticRead },
         { label: t('guardrails.title'), to: '/account/guardrails', icon: ShieldCheck },
         { label: t('common.account'), to: '/account', icon: UserRound },
         ...(variant === 'error' ? [{ label: t('common.signIn'), to: '/sign-in', icon: LogIn }] : []),
@@ -36,6 +57,10 @@ export function ApplicationHeader({
         { label: t('common.signIn'), to: '/sign-in', icon: LogIn },
         { label: t('common.createAccount'), to: '/register', icon: CircleUserRound },
       ];
+  const visibleLinks = variant === 'authenticated' && auth?.context?.permissions !== undefined
+    ? links.filter((link) => !link.permission
+        || hasPermission(auth?.context?.permissions, link.permission))
+    : links;
 
   return (
     <Drawer.Root key={pathname} placement="start" lazyMount unmountOnExit>
@@ -100,7 +125,7 @@ export function ApplicationHeader({
               <Drawer.Context>
                 {(drawer) => (
                   <Stack as="nav" aria-label={t('common.mainNavigation')} gap="2">
-                    {links.map(({ label, to, icon: Icon }) => {
+                    {visibleLinks.map(({ label, to, icon: Icon }) => {
                       const active = isActive(pathname, to);
                       return (
                         <Button

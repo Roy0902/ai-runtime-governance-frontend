@@ -27,8 +27,7 @@ export function StepUpDialog({
   onConfirmed: () => void;
   onCancel: () => void;
 }) {
-  const { context, send } = useAuthentication();
-  const keycloak = context?.provider === 'keycloak';
+  const { sendAuth } = useAuthentication();
   const [password, setPassword] = useState('');
   const [factor, setFactor] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -36,7 +35,7 @@ export function StepUpDialog({
   async function confirm() {
     setError(null);
     try {
-      await send('/api/v1/auth/reauthentication', 'POST', {
+      await sendAuth('/api/v1/auth/reauthentication', 'POST', {
         password,
         secondFactor: {
           kind: factor.replace(/-/g, '').length === 32 ? 'RECOVERY' : 'TOTP',
@@ -67,11 +66,7 @@ export function StepUpDialog({
               <Dialog.Title fontFamily="heading" fontSize="xl" fontWeight="700">
                 {t('stepUp.title')}
               </Dialog.Title>
-              <Text color="governance.muted" fontSize="sm">
-                {keycloak
-                  ? t('stepUp.keycloakDescription')
-                  : t('stepUp.nativeDescription')}
-              </Text>
+              <Text color="governance.muted" fontSize="sm">{t('stepUp.nativeDescription')}</Text>
             </Stack>
             <Dialog.CloseTrigger asChild>
               <Button position="absolute" top="3" right="3" size="sm" variant="ghost" aria-label={t('stepUp.closeDialog')}>
@@ -79,48 +74,33 @@ export function StepUpDialog({
               </Button>
             </Dialog.CloseTrigger>
           </Dialog.Header>
-          {keycloak ? (
-            <Dialog.Footer>
-              <Button type="button" variant="outline" onClick={onCancel}>{t('common.cancel')}</Button>
-              <Button
-                type="button"
-                colorPalette="green"
-                onClick={() => { window.location.assign('/api/v1/keycloak/login?stepUp=1'); }}
-              >
-                {t('stepUp.continueWithKeycloak')}
-              </Button>
-            </Dialog.Footer>
-          ) : (
-            <>
-              <Dialog.Body>
-                <Stack as="form" id="step-up-form" gap="4" onSubmit={(event) => { event.preventDefault(); void confirm(); }}>
-                  <Field.Root>
-                    <Field.Label>{t('common.password')}</Field.Label>
-                    <Input
-                      id="step-up-password"
-                      aria-label={t('common.password')}
-                      type="password"
-                      value={password}
-                      onChange={(event) => setPassword(event.target.value)}
-                    />
-                  </Field.Root>
-                  <Field.Root>
-                    <Field.Label>{t('common.authenticatorOrRecoveryCode')}</Field.Label>
-                    <Input
-                      aria-label={t('common.authenticatorOrRecoveryCode')}
-                      value={factor}
-                      onChange={(event) => setFactor(event.target.value)}
-                    />
-                  </Field.Root>
-                  {error ? <Text role="alert" p="3" borderRadius="md" bg="red.50" color="red.800">{error}</Text> : null}
-                </Stack>
-              </Dialog.Body>
-              <Dialog.Footer>
-                <Button type="button" variant="outline" onClick={onCancel}>{t('common.cancel')}</Button>
-                <Button type="submit" form="step-up-form" colorPalette="green">{t('stepUp.confirm')}</Button>
-              </Dialog.Footer>
-            </>
-          )}
+          <Dialog.Body>
+            <Stack as="form" id="step-up-form" gap="4" onSubmit={(event) => { event.preventDefault(); void confirm(); }}>
+              <Field.Root>
+                <Field.Label>{t('common.password')}</Field.Label>
+                <Input
+                  id="step-up-password"
+                  aria-label={t('common.password')}
+                  type="password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                />
+              </Field.Root>
+              <Field.Root>
+                <Field.Label>{t('common.authenticatorOrRecoveryCode')}</Field.Label>
+                <Input
+                  aria-label={t('common.authenticatorOrRecoveryCode')}
+                  value={factor}
+                  onChange={(event) => setFactor(event.target.value)}
+                />
+              </Field.Root>
+              {error ? <Text role="alert" p="3" borderRadius="md" bg="red.50" color="red.800">{error}</Text> : null}
+            </Stack>
+          </Dialog.Body>
+          <Dialog.Footer>
+            <Button type="button" variant="outline" onClick={onCancel}>{t('common.cancel')}</Button>
+            <Button type="submit" form="step-up-form" colorPalette="green">{t('stepUp.confirm')}</Button>
+          </Dialog.Footer>
         </Dialog.Content>
       </Dialog.Positioner>
     </Dialog.Root>

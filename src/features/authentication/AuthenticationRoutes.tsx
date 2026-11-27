@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { Box, Button, Checkbox, Code, Container, Field, Grid, Heading, HStack, Input, Link as ChakraLink, Stack, Text } from '@chakra-ui/react';
+import { Badge, Box, Button, Checkbox, Code, Container, Field, Grid, Heading, HStack, Input, Link as ChakraLink, Stack, Text } from '@chakra-ui/react';
 import { Activity, Fingerprint, ShieldCheck } from 'lucide-react';
 import QRCode from 'react-qr-code';
 import { ApiError } from '../../ApplicationApiClient';
@@ -11,6 +11,8 @@ import { useAuthentication } from '../../AuthenticationContext';
 import { ApplicationErrorPage } from '../../components/ApplicationErrorPage';
 import { ApplicationHeader } from '../../components/layout/ApplicationHeader';
 import { RequireHuman } from '../../components/layout/RequireHuman';
+import { RequirePermission } from '../../components/layout/RequirePermission';
+import { PERMISSIONS } from '../../authorization';
 import { PageLoading } from '../../components/ui/PageLoading';
 import { t } from '../../i18n';
 import { SettingsLayout, SettingsPanel } from '../account/SettingsLayout';
@@ -26,7 +28,6 @@ const GroupsPage = lazy(() => import('../groups/GroupsPage')
   .then((module) => ({ default: module.GroupsPage })));
 
 const REGISTERED = t('auth.registered');
-const RESEND_SENT = t('auth.resendSent');
 const RESET_SENT = t('auth.resetSent');
 
 function errorText(error: unknown): string {
@@ -188,14 +189,6 @@ function AccountSettings({ children }: { children: ReactNode }) {
   );
 }
 
-function RequireNativeSettings({ children }: { children: ReactNode }) {
-  const { context } = useAuthentication();
-  if (context?.provider === 'keycloak') {
-    return <Navigate to="/account" replace />;
-  }
-  return <>{children}</>;
-}
-
 function Home() {
   const { context } = useAuthentication();
   if (!context) {
@@ -225,27 +218,6 @@ function NotFoundPage() {
   );
 }
 
-function GoogleMark() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true">
-      <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.3-.4-3.5z" />
-      <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4c-7.7 0-14.4 4.4-17.7 10.7z" />
-      <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.3 0-9.7-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" />
-      <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.3-2.3 4.3-4.1 5.6l6.2 5.2C40.9 35.6 44 30.4 44 24c0-1.3-.1-2.3-.4-3.5z" />
-    </svg>
-  );
-}
-
-function OrDivider() {
-  return (
-    <HStack gap="3" color="governance.muted" fontSize="xs" textTransform="uppercase" letterSpacing="0.08em">
-      <Box flex="1" h="1px" bg="governance.line" />
-      <Text whiteSpace="nowrap">{t('auth.orContinueWith')}</Text>
-      <Box flex="1" h="1px" bg="governance.line" />
-    </HStack>
-  );
-}
-
 function SignInFeature({
   icon: Icon,
   title,
@@ -269,10 +241,8 @@ function SignInFeature({
 }
 
 function SignInPage() {
-  const { context, send } = useAuthentication();
+  const { sendAuth } = useAuthentication();
   const navigate = useNavigate();
-  const [params] = useSearchParams();
-  const verified = params.get('verified') === '1';
   const [step, setStep] = useState<'credentials' | 'mfa'>('credentials');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -292,7 +262,7 @@ function SignInPage() {
       const secondFactor = step === 'mfa'
         ? { kind: factor.replace(/-/g, '').length === 32 ? 'RECOVERY' : 'TOTP', code: factor }
         : undefined;
-      const next = await send<AuthenticationContext>('/api/v1/auth/sign-in', 'POST', { email, password, secondFactor });
+      const next = await sendAuth<AuthenticationContext>('/api/v1/auth/sign-in', 'POST', { email, password, secondFactor });
       if (next.state === 'MFA_REQUIRED') {
         setStep('mfa');
         setFactor('');
@@ -326,7 +296,6 @@ function SignInPage() {
             ? t('auth.mfaPrompt', { email })
             : t('auth.signInDescription')}
         </Text>
-        {verified && step === 'credentials' ? <Status text={t('auth.emailVerified')} /> : null}
       </Box>
 
       <Stack as="form" gap="4" onSubmit={submit}>
@@ -360,39 +329,12 @@ function SignInPage() {
         ) : null}
       </Stack>
 
-      {step === 'credentials' ? (
-        <>
-          <OrDivider />
-          <Grid
-            templateColumns={context?.googleLoginEnabled ? { base: '1fr', sm: 'repeat(2, minmax(0, 1fr))' } : '1fr'}
-            gap="3"
-          >
-            <Button asChild variant="outline" h="11" borderColor="governance.line" gap="2">
-              <a href="/api/v1/keycloak/login">
-                <ShieldCheck size={16} aria-hidden="true" />
-                {t('auth.keycloakSso')}
-              </a>
-            </Button>
-            {context?.googleLoginEnabled ? (
-              <Button asChild variant="outline" h="11" borderColor="governance.line" gap="2">
-                <a href="/api/v1/keycloak/login/google">
-                  <GoogleMark />
-                  {t('auth.google')}
-                </a>
-              </Button>
-            ) : null}
-          </Grid>
-        </>
-      ) : null}
-
       {error ? <Message text={error} /> : null}
 
       <Box pt="5" borderTopWidth="1px" borderColor="governance.line">
         <Text fontSize="sm" color="governance.muted" textAlign="center">{t('auth.newHere')}</Text>
         <HStack justify="center" gap="2" mt="1" fontSize="sm" flexWrap="wrap">
           <Link to="/register">{t('auth.createAccount')}</Link>
-          <Text color="governance.line" aria-hidden="true">·</Text>
-          <Link to="/register/keycloak">{t('auth.createKeycloakAccount')}</Link>
         </HStack>
         <AuthBrand />
       </Box>
@@ -401,7 +343,7 @@ function SignInPage() {
 }
 
 function RegisterPage() {
-  const { send } = useAuthentication();
+  const { sendAuth } = useAuthentication();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [status, setStatus] = useState('');
@@ -422,7 +364,7 @@ function RegisterPage() {
     }
     setPending(true);
     try {
-      await send('/api/v1/auth/registrations', 'POST', { email, password });
+      await sendAuth('/api/v1/auth/registrations', 'POST', { email, password });
       setStatus(REGISTERED);
     } catch (caught) {
       setError(errorText(caught));
@@ -439,21 +381,15 @@ function RegisterPage() {
             <Text mb="2" color="governance.primary" fontSize="xs" fontWeight="bold" letterSpacing="0.08em" textTransform="uppercase">
               {t('auth.accountAccess')}
             </Text>
-            <Heading fontFamily="heading" fontSize="2xl">{t('auth.checkYourEmail')}</Heading>
+            <Heading fontFamily="heading" fontSize="2xl">{t('auth.accountCreatedTitle')}</Heading>
             <Text mt="2" color="governance.muted" fontSize="sm">
-              {t('auth.sentVerificationTo', { email })}
+              {t('auth.accountCreatedDescription')}
             </Text>
           </Box>
           <Status text={status} />
-          <Text color="governance.muted" fontSize="sm">
-            {t('auth.openLinkToActivate')}
-          </Text>
           <Button asChild variant="outline">
-            <Link to="/sign-in">{t('common.backToSignIn')}</Link>
+            <Link to="/sign-in">{t('common.signIn')}</Link>
           </Button>
-          <Text fontSize="sm" color="governance.muted" textAlign="center">
-            {t('auth.didntGetEmail')} <Link to="/verify">{t('auth.resendVerificationEmail')}</Link>.
-          </Text>
         </>
       ) : (
         <>
@@ -485,185 +421,14 @@ function RegisterPage() {
         <Text fontSize="sm" color="governance.muted" textAlign="center">
           {t('auth.alreadyHaveAccount')} <Link to="/sign-in">{t('common.signIn')}</Link>
         </Text>
-        <Text mt="2" fontSize="sm" color="governance.muted" textAlign="center">
-          {t('auth.preferKeycloak')} <Link to="/register/keycloak">{t('auth.createKeycloakAccount')}</Link>
-        </Text>
         <AuthBrand />
       </Box>
     </AuthFrame>
-  );
-}
-
-function KeycloakRegisterPage() {
-  const { send } = useAuthentication();
-  const [firstName, setFirstName] = useState('');
-  const [lastName, setLastName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [status, setStatus] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    setError(null);
-    setStatus('');
-    if (!email.includes('@')) {
-      setError(t('common.enterValidEmail'));
-      return;
-    }
-    if (password.length < 12) {
-      setError(t('common.useAtLeast12Chars'));
-      return;
-    }
-    if (password !== confirmPassword) {
-      setError(t('common.passwordsDoNotMatch'));
-      return;
-    }
-    setPending(true);
-    try {
-      await send('/api/v1/keycloak/register', 'POST', {
-        firstName,
-        lastName,
-        email,
-        password,
-      });
-      setStatus(t('auth.registered'));
-      setPassword('');
-      setConfirmPassword('');
-    } catch (caught) {
-      setError(errorText(caught));
-    } finally {
-      setPending(false);
-    }
-  }
-
-  return (
-    <AuthFrame>
-      {status ? (
-        <>
-          <Box>
-            <Text mb="2" color="governance.primary" fontSize="xs" fontWeight="bold" letterSpacing="0.08em" textTransform="uppercase">
-              {t('auth.accountAccess')}
-            </Text>
-            <Heading fontFamily="heading" fontSize="2xl">{t('auth.checkYourEmail')}</Heading>
-            <Text mt="2" color="governance.muted" fontSize="sm">
-              {t('auth.sentVerificationTo', { email })}
-            </Text>
-          </Box>
-          <Status text={status} />
-          <Text color="governance.muted" fontSize="sm">
-            {t('auth.openLinkToActivate')}
-          </Text>
-          <Button asChild variant="outline">
-            <Link to="/sign-in">{t('common.backToSignIn')}</Link>
-          </Button>
-        </>
-      ) : (
-        <>
-          <Box>
-            <Text mb="2" color="governance.primary" fontSize="xs" fontWeight="bold" letterSpacing="0.08em" textTransform="uppercase">
-              {t('auth.accountAccess')}
-            </Text>
-            <Heading fontFamily="heading" fontSize="2xl">{t('auth.keycloakCreateTitle')}</Heading>
-            <Text mt="2" color="governance.muted" fontSize="sm">
-              {t('auth.keycloakCreateDescription')}
-            </Text>
-          </Box>
-          <Box as="form" display="grid" gap="4" onSubmit={submit}>
-            <AuthField label={t('common.firstName')}>
-              <Input aria-label={t('common.firstName')} autoComplete="given-name" value={firstName} onChange={(event) => setFirstName(event.target.value)} />
-            </AuthField>
-            <AuthField label={t('common.lastName')}>
-              <Input aria-label={t('common.lastName')} autoComplete="family-name" value={lastName} onChange={(event) => setLastName(event.target.value)} />
-            </AuthField>
-            <AuthField label={t('common.email')}>
-              <Input aria-label={t('common.email')} type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} />
-            </AuthField>
-            <AuthField label={t('common.newPassword')}>
-              <Input aria-label={t('common.newPassword')} type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} />
-            </AuthField>
-            <AuthField label={t('common.confirmPassword')}>
-              <Input aria-label={t('common.confirmPassword')} type="password" autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} />
-            </AuthField>
-            <Text color="governance.muted" fontSize="sm">{t('auth.keycloakPasswordHint')}</Text>
-            <Button type="submit" colorPalette="green" disabled={pending}>
-              {pending ? t('auth.creatingAccount') : t('auth.createAccountTitle')}
-            </Button>
-          </Box>
-          {error ? <Message text={error} /> : null}
-        </>
-      )}
-      <Box pt="5" borderTopWidth="1px" borderColor="governance.line">
-        <Text fontSize="sm" color="governance.muted" textAlign="center">
-          {t('auth.alreadyHaveAccount')} <Link to="/sign-in">{t('common.signIn')}</Link>
-        </Text>
-        <Text mt="2" fontSize="sm" color="governance.muted" textAlign="center">
-          {t('auth.preferStandardAccount')} <Link to="/register">{t('auth.createAccount')}</Link>
-        </Text>
-        <AuthBrand />
-      </Box>
-    </AuthFrame>
-  );
-}
-
-function VerifyPage() {
-  const { send } = useAuthentication();
-  const navigate = useNavigate();
-  const [params] = useSearchParams();
-  const token = params.get('token') ?? '';
-  const [email, setEmail] = useState('');
-  const [status, setStatus] = useState('');
-  const [error, setError] = useState<string | null>(null);
-
-  async function verify() {
-    setError(null);
-    try {
-      await send<AuthenticationContext>('/api/v1/auth/email-verifications/consume', 'POST', { token });
-      navigate('/sign-in?verified=1', { replace: true });
-    } catch (caught) {
-      setError(errorText(caught));
-    }
-  }
-
-  async function resend() {
-    setError(null);
-    try {
-      await send('/api/v1/auth/email-verifications/resend', 'POST', { email });
-      setStatus(RESEND_SENT);
-    } catch (caught) {
-      setError(errorText(caught));
-    }
-  }
-
-  return (
-    <AuthPage>
-      <Heading fontFamily="heading" fontSize="2xl">{t('auth.verifyEmailTitle')}</Heading>
-      <Stack gap="3">
-      {token ? (
-        <>
-          <Text color="governance.muted">{t('auth.verifyConfirm')}</Text>
-          <Button type="button" colorPalette="green" onClick={verify}>
-            {t('auth.verifyEmailTitle')}
-          </Button>
-        </>
-      ) : (
-        <Text color="governance.muted">{t('auth.verifyRequestNew')}</Text>
-      )}
-      <AuthField label={t('common.email')}>
-        <Input aria-label={t('common.email')} type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} />
-      </AuthField>
-      <Button type="button" variant="outline" onClick={resend}>{t('auth.sendNewVerification')}</Button>
-      {status ? <Status text={status} /> : null}
-      {error ? <Message text={error} /> : null}
-      </Stack>
-    </AuthPage>
   );
 }
 
 function ForgotPasswordPage() {
-  const { send } = useAuthentication();
+  const { sendAuth } = useAuthentication();
   const [email, setEmail] = useState('');
   const [status, setStatus] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -672,7 +437,7 @@ function ForgotPasswordPage() {
     event.preventDefault();
     setError(null);
     try {
-      await send('/api/v1/auth/password-resets', 'POST', { email });
+      await sendAuth('/api/v1/auth/password-resets', 'POST', { email });
       setStatus(RESET_SENT);
     } catch (caught) {
       setError(errorText(caught));
@@ -695,7 +460,7 @@ function ForgotPasswordPage() {
 }
 
 function ResetPasswordPage() {
-  const { send } = useAuthentication();
+  const { sendAuth } = useAuthentication();
   const [params] = useSearchParams();
   const token = params.get('token') ?? '';
   const [password, setPassword] = useState('');
@@ -706,7 +471,7 @@ function ResetPasswordPage() {
     event.preventDefault();
     setError(null);
     try {
-      await send('/api/v1/auth/password-resets/consume', 'POST', { token, newPassword: password });
+      await sendAuth('/api/v1/auth/password-resets/consume', 'POST', { token, newPassword: password });
       setStatus(t('auth.passwordChangedSignIn'));
     } catch (caught) {
       setError(errorText(caught));
@@ -832,13 +597,13 @@ function SecretDisplay({ secrets }: { secrets: AuthenticatorSecrets }) {
 }
 
 function EnrollPage() {
-  const { send } = useAuthentication();
+  const { sendAuth } = useAuthentication();
   const navigate = useNavigate();
   const state = useEnrollmentSecrets(
-    () => send<Operation>('/api/v1/auth/enrollment', 'GET'),
-    () => send<AuthenticatorSecrets>('/api/v1/auth/enrollment', 'POST', { operationId: crypto.randomUUID() }),
+    () => sendAuth<Operation>('/api/v1/auth/enrollment', 'GET'),
+    () => sendAuth<AuthenticatorSecrets>('/api/v1/auth/enrollment', 'POST', { operationId: crypto.randomUUID() }),
     async (operationId, code, saved, password) => {
-      await send('/api/v1/auth/enrollment/complete', 'POST', {
+      await sendAuth('/api/v1/auth/enrollment/complete', 'POST', {
         operationId,
         password,
         authenticatorCode: code,
@@ -878,7 +643,7 @@ function EnrollPage() {
 }
 
 function RestartPage() {
-  const { send } = useAuthentication();
+  const { sendAuth } = useAuthentication();
   const navigate = useNavigate();
   const [password, setPassword] = useState('');
   const [secrets, setSecrets] = useState<AuthenticatorSecrets | null>(null);
@@ -891,7 +656,7 @@ function RestartPage() {
     event.preventDefault();
     setError(null);
     try {
-      const value = await send<AuthenticatorSecrets>('/api/v1/auth/enrollment/restart', 'POST', {
+      const value = await sendAuth<AuthenticatorSecrets>('/api/v1/auth/enrollment/restart', 'POST', {
         operationId: crypto.randomUUID(),
         password,
       });
@@ -905,7 +670,7 @@ function RestartPage() {
   async function complete(event: FormEvent) {
     event.preventDefault();
     try {
-      await send('/api/v1/auth/enrollment/complete', 'POST', {
+      await sendAuth('/api/v1/auth/enrollment/complete', 'POST', {
         operationId,
         password,
         authenticatorCode: code,
@@ -967,15 +732,36 @@ function AccountPage() {
           </Box>
         ))}
       </Grid>
-      {context?.provider === 'keycloak' ? (
-        <ChakraLink href="http://127.0.0.1:8180/realms/arg/account" target="_blank" rel="noreferrer" fontSize="sm">
-          {t('account.manageKeycloak')}
-        </ChakraLink>
-      ) : (
-        <Text fontSize="sm" color="governance.muted">
-          {t('account.manageNative')}
+      <Box p="4" borderWidth="1px" borderColor="governance.line" borderRadius="md" bg="governance.canvas">
+        <Text color="governance.primary" fontSize="xs" fontWeight="bold" textTransform="uppercase">
+          {t('account.accessControl')}
         </Text>
-      )}
+        <Grid mt="3" templateColumns={{ base: '1fr', md: 'repeat(2, minmax(0, 1fr))' }} gap="4">
+          <Box>
+            <Text color="governance.muted" fontSize="xs">{t('account.roles')}</Text>
+            <HStack mt="2" gap="2" flexWrap="wrap">
+              {(context?.roles ?? []).length > 0
+                ? context?.roles?.map((role) => (
+                    <Badge key={role} colorPalette="green" variant="subtle">{role}</Badge>
+                  ))
+                : <Text color="governance.muted" fontSize="sm">{t('account.noRoles')}</Text>}
+            </HStack>
+          </Box>
+          <Box>
+            <Text color="governance.muted" fontSize="xs">{t('account.permissions')}</Text>
+            <HStack mt="2" gap="2" flexWrap="wrap">
+              {(context?.permissions ?? []).length > 0
+                ? context?.permissions?.map((permission) => (
+                    <Badge key={permission} colorPalette="gray" variant="outline">{permission}</Badge>
+                  ))
+                : <Text color="governance.muted" fontSize="sm">{t('account.noPermissions')}</Text>}
+            </HStack>
+          </Box>
+        </Grid>
+      </Box>
+      <Text fontSize="sm" color="governance.muted">
+        {t('account.manageNative')}
+      </Text>
     </SettingsPanel>
   );
 }
@@ -1255,8 +1041,6 @@ export function AuthenticationRoutes() {
   const showAuthenticationHeader = [
     '/sign-in',
     '/register',
-    '/register/keycloak',
-    '/verify',
     '/forgot-password',
     '/reset-password',
     '/signed-out',
@@ -1276,8 +1060,6 @@ export function AuthenticationRoutes() {
         <Route path="/" element={<Home />} />
         <Route path="/sign-in" element={<SignInPage />} />
         <Route path="/register" element={<RegisterPage />} />
-        <Route path="/register/keycloak" element={<KeycloakRegisterPage />} />
-        <Route path="/verify" element={<VerifyPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/setup" element={<Navigate to="/setup/enroll" replace />} />
@@ -1316,40 +1098,36 @@ export function AuthenticationRoutes() {
         <Route
           path="/account/password"
           element={
-            <RequireNativeSettings>
-              <AccountSettings>
-                <PasswordPage />
-              </AccountSettings>
-            </RequireNativeSettings>
+            <AccountSettings>
+              <PasswordPage />
+            </AccountSettings>
           }
         />
         <Route
           path="/account/authenticator"
           element={
-            <RequireNativeSettings>
-              <AccountSettings>
-                <AuthenticatorPage />
-              </AccountSettings>
-            </RequireNativeSettings>
+            <AccountSettings>
+              <AuthenticatorPage />
+            </AccountSettings>
           }
         />
         <Route
           path="/account/recovery-codes"
           element={
-            <RequireNativeSettings>
-              <AccountSettings>
-                <RecoveryGenerationPage />
-              </AccountSettings>
-            </RequireNativeSettings>
+            <AccountSettings>
+              <RecoveryGenerationPage />
+            </AccountSettings>
           }
         />
         <Route
           path="/account/gateway-keys"
           element={
             <AccountSettings>
-              <Suspense fallback={<PageLoading label={t('loading.gatewayKeys')} />}>
-                <GatewayKeysPage />
-              </Suspense>
+              <RequirePermission permission={PERMISSIONS.credentialManage}>
+                <Suspense fallback={<PageLoading label={t('loading.gatewayKeys')} />}>
+                  <GatewayKeysPage />
+                </Suspense>
+              </RequirePermission>
             </AccountSettings>
           }
         />
@@ -1367,9 +1145,11 @@ export function AuthenticationRoutes() {
           path="/account/agent-setup"
           element={
             <AccountSettings>
-              <Suspense fallback={<PageLoading label={t('loading.account')} />}>
-                <AgentSetupPage />
-              </Suspense>
+              <RequirePermission permission={PERMISSIONS.credentialManage}>
+                <Suspense fallback={<PageLoading label={t('loading.account')} />}>
+                  <AgentSetupPage />
+                </Suspense>
+              </RequirePermission>
             </AccountSettings>
           }
         />
@@ -1377,9 +1157,11 @@ export function AuthenticationRoutes() {
           path="/account/groups"
           element={
             <AccountSettings>
-              <Suspense fallback={<PageLoading label={t('loading.account')} />}>
-                <GroupsPage />
-              </Suspense>
+              <RequirePermission permission={PERMISSIONS.groupRead}>
+                <Suspense fallback={<PageLoading label={t('loading.account')} />}>
+                  <GroupsPage />
+                </Suspense>
+              </RequirePermission>
             </AccountSettings>
           }
         />
